@@ -1,0 +1,23 @@
+# RouterOS Image Build
+
+# Ignore output images (generated artifacts)
+output-image/*.img
+*.img
+
+# Don't ignore source images
+!src-images/*.img
+
+# Ignore SSH private keys
+ssh-public-keys/*.pem
+ssh-public-keys/*_rsa
+ssh-public-keys/id_*
+!ssh-public-keys/*.pub
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
+
+# Docker temp files
+.docker-tmp/
+

@@ -1,0 +1,175 @@
+name: Build Secure RouterOS Image
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src-images/**'
+      - 'ssh-public-keys/**'
+      - 'build-secure-image.sh'
+      - '.github/workflows/build.yml'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      image_name:
+        description: 'Source image name (in src-images/)'
+        required: false
+        default: 'chr-7.20.2.img'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        lfs: true
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Determine input files
+      id: inputs
+      run: |
+        # Use workflow inputs or defaults
+        IMAGE_NAME="${{ github.event.inputs.image_name || 'chr-7.20.2.img' }}"
+        
+        # Construct full paths
+        INPUT_IMAGE="src-images/${IMAGE_NAME}"
+        SSH_KEYS_DIR="ssh-public-keys"
+        
+        # Generate output name with timestamp
+        TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+        OUTPUT_NAME=$(basename "$IMAGE_NAME" .img)
+        OUTPUT_IMAGE="output-image/${OUTPUT_NAME}-secured-${TIMESTAMP}.img"
+        
+        # Count SSH keys
+        KEY_COUNT=$(find $SSH_KEYS_DIR -name "*.pub" -type f | wc -l)
+        
+        echo "input_image=$INPUT_IMAGE" >> $GITHUB_OUTPUT
+        echo "ssh_keys_dir=$SSH_KEYS_DIR" >> $GITHUB_OUTPUT
+        echo "output_image=$OUTPUT_IMAGE" >> $GITHUB_OUTPUT
+        echo "output_name=${OUTPUT_NAME}-secured-${TIMESTAMP}.img" >> $GITHUB_OUTPUT
+        echo "key_count=$KEY_COUNT" >> $GITHUB_OUTPUT
+        
+        echo "### Build Configuration" >> $GITHUB_STEP_SUMMARY
+        echo "- Source Image: \`$INPUT_IMAGE\`" >> $GITHUB_STEP_SUMMARY
+        echo "- SSH Keys Directory: \`$SSH_KEYS_DIR\` ($KEY_COUNT key(s))" >> $GITHUB_STEP_SUMMARY
+        echo "- Output: \`$OUTPUT_IMAGE\`" >> $GITHUB_STEP_SUMMARY
+
+    - name: Verify source files exist
+      run: |
+        if [ ! -f "${{ steps.inputs.outputs.input_image }}" ]; then
+          echo "❌ Source image not found: ${{ steps.inputs.outputs.input_image }}"
+          exit 1
+        fi
+        
+        KEY_COUNT=$(find ${{ steps.inputs.outputs.ssh_keys_dir }} -name "*.pub" -type f | wc -l)
+        if [ "$KEY_COUNT" -eq 0 ]; then
+          echo "❌ No SSH keys (*.pub) found in ${{ steps.inputs.outputs.ssh_keys_dir }}"
+          exit 1
+        fi
+        
+        echo "✅ Source files verified"
+        echo "✅ Found $KEY_COUNT SSH public key(s)"
+
+    - name: Make scripts executable
+      run: |
+        chmod +x build-secure-image.sh
+        chmod +x test-secure-image.sh
+
+    - name: Build secure image
+      run: |
+        ./build-secure-image.sh \
+          "${{ steps.inputs.outputs.input_image }}" \
+          "${{ steps.inputs.outputs.output_image }}" \
+          "${{ steps.inputs.outputs.ssh_keys_dir }}"
+
+    - name: Verify output image
+      run: |
+        if [ ! -f "${{ steps.inputs.outputs.output_image }}" ]; then
+          echo "❌ Output image was not created"
+          exit 1
+        fi
+        
+        SIZE=$(du -h "${{ steps.inputs.outputs.output_image }}" | cut -f1)
+        echo "✅ Output image created: $SIZE"
+        echo "### Build Result" >> $GITHUB_STEP_SUMMARY
+        echo "- Output Size: \`$SIZE\`" >> $GITHUB_STEP_SUMMARY
+
+    - name: Install QEMU for testing
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq qemu-system-x86 expect
+
+    - name: Test secure image
+      id: test
+      run: |
+        echo "### Security Test" >> $GITHUB_STEP_SUMMARY
+        
+        # Run security test
+        if ./test-secure-image.sh "${{ steps.inputs.outputs.output_image }}"; then
+          echo "✅ Security tests passed" >> $GITHUB_STEP_SUMMARY
+          echo "test_result=passed" >> $GITHUB_OUTPUT
+        else
+          echo "❌ Security tests failed" >> $GITHUB_STEP_SUMMARY
+          echo "test_result=failed" >> $GITHUB_OUTPUT
+          exit 1
+        fi
+
+    - name: Security test summary
+      if: always()
+      run: |
+        if [ "${{ steps.test.outputs.test_result }}" == "passed" ]; then
+          echo "✅ Image passed all security tests and is ready for deployment"
+        else
+          echo "❌ Image failed security tests - DO NOT DEPLOY"
+          exit 1
+        fi
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.inputs.outputs.output_name }}
+        path: ${{ steps.inputs.outputs.output_image }}
+        retention-days: 30
+        compression-level: 0  # Image is already compressed
+
+    - name: Create Release (on tag)
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: ${{ steps.inputs.outputs.output_image }}
+        body: |
+          ## Secure RouterOS Image
+          
+          This image has been pre-configured with:
+          - ✅ SSH key authentication
+          - ✅ Strong random password
+          - ✅ Insecure services disabled
+          - ✅ Auto-configuration on first boot
+          
+          ### Usage
+          1. Download the image
+          2. Upload to your cloud provider (OVH, AWS, etc.)
+          3. Boot the instance
+          4. On first boot: decline license view (press `n`), set temporary password
+          5. Wait ~30 seconds for auto-configuration
+          6. SSH: `ssh admin@<ip> -i <your-private-key>`
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Job summary
+      if: always()
+      run: |
+        echo "### Build Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        if [ -f "${{ steps.inputs.outputs.output_image }}" ]; then
+          echo "✅ **Build succeeded**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Download artifact from the Actions tab or use the release." >> $GITHUB_STEP_SUMMARY
+        else
+          echo "❌ **Build failed**" >> $GITHUB_STEP_SUMMARY
+        fi
