@@ -69,19 +69,30 @@ expect {
 # Wait for prompt
 expect -re "\\\[admin@.*\\\] >"
 
-# Check if autorun file exists
+# Check if autorun file exists and run it
 puts "\n=== Checking for autorun script ===\n"
-send "/file print where name~\"autorun\"\r"
+send "/file print where name=\"autorun.rsc\"\r"
 expect -re "\\\[admin@.*\\\] >"
 
-# Run autorun script manually
+# Run autorun script manually with full path
 puts "\n=== Running autorun script manually ===\n"
-send "/import autorun.rsc\r"
+send "/import file-name=autorun.rsc\r"
+expect {
+    "script file loaded and executed successfully" {
+        puts "✅ Autorun script executed successfully"
+    }
+    -re "\\\[admin@.*\\\] >" {
+        puts "⚠️  Autorun script may have already run or failed"
+    }
+    timeout {
+        puts "⚠️  Timeout running autorun script"
+    }
+}
 expect -re "\\\[admin@.*\\\] >"
 
-# Wait a bit for script to complete
-puts "Waiting 10 seconds for autorun script to complete...\n"
-send ":delay 10s\r"
+# Wait for commands to complete
+puts "\nWaiting 15 seconds for configuration to apply...\n"
+send ":delay 15s\r"
 expect -re "\\\[admin@.*\\\] >"
 
 puts "\n=== Running Security Tests ===\n"
