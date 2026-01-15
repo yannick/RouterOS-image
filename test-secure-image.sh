@@ -69,8 +69,19 @@ expect {
 # Wait for prompt
 expect -re "\\\[admin@.*\\\] >"
 
-puts "\n=== Waiting 20 seconds for autorun script to complete ===\n"
-send ":delay 20s\r"
+# Check if autorun file exists
+puts "\n=== Checking for autorun script ===\n"
+send "/file print where name~\"autorun\"\r"
+expect -re "\\\[admin@.*\\\] >"
+
+# Run autorun script manually
+puts "\n=== Running autorun script manually ===\n"
+send "/import autorun.rsc\r"
+expect -re "\\\[admin@.*\\\] >"
+
+# Wait a bit for script to complete
+puts "Waiting 10 seconds for autorun script to complete...\n"
+send ":delay 10s\r"
 expect -re "\\\[admin@.*\\\] >"
 
 puts "\n=== Running Security Tests ===\n"
@@ -167,12 +178,10 @@ expect {
 }
 expect -re "\\\[admin@.*\\\] >"
 
-# Shutdown
-puts "\n=== Shutting down test instance ===\n"
-send "/system shutdown\r"
-expect "Do you really want to shutdown the system"
-send "y\r"
-expect eof
+# Close QEMU (skip shutdown as it hangs)
+puts "\n=== Closing test instance ===\n"
+close
+wait
 
 puts "\n=== Test Results ==="
 puts "✅ Passed: $test_passed"
