@@ -122,11 +122,17 @@ send "/ip service disable telnet,ftp,www,api,api-ssl\r"
 expect -re "\\\[admin@.*\\\] >"
 puts "✅ Services disabled"
 
-# Configure SSH
+# Configure and enable SSH
 puts "\nConfiguring SSH..."
-send "/ip service set ssh port=22\r"
+send "/ip service set ssh port=22 address=\"\" disabled=no\r"
 expect -re "\\\[admin@.*\\\] >"
-puts "✅ SSH configured"
+puts "✅ SSH enabled on port 22"
+
+# Add firewall rules to allow SSH
+puts "\nConfiguring firewall to allow SSH..."
+send "/ip firewall filter add chain=input protocol=tcp dst-port=22 action=accept place-before=0 comment=\"Allow SSH\"\r"
+expect -re "\\\[admin@.*\\\] >"
+puts "✅ Firewall configured for SSH"
 
 # Set identity
 puts "\nSetting system identity..."
@@ -141,6 +147,11 @@ expect -re "\\\[admin@.*\\\] >"
 send "/system ntp client servers add address=216.239.35.0\r"
 expect -re "\\\[admin@.*\\\] >"
 puts "✅ NTP enabled"
+
+# Verify SSH service status
+puts "\n=== Verifying SSH service status ===\n"
+send "/ip service print where name=ssh\r"
+expect -re "\\\[admin@.*\\\] >"
 
 puts "\n=== Configuration complete! Shutting down to save changes ===\n"
 
