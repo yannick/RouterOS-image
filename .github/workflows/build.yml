@@ -148,5 +148,4 @@ jobs:
         else
           echo "❌ **Build failed**" >> $GITHUB_STEP_SUMMARY
         fi
-          echo "❌ **Build failed**" >> $GITHUB_STEP_SUMMARY
-        fi
+
