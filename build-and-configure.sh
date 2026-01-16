@@ -6,11 +6,12 @@ set timeout 600
 set INPUT_IMAGE [lindex $argv 0]
 set OUTPUT_IMAGE [lindex $argv 1]
 set SSH_KEYS_DIR [lindex $argv 2]
+set ADMIN_PASSWORD [lindex $argv 3]
 
-if {$INPUT_IMAGE == "" || $OUTPUT_IMAGE == "" || $SSH_KEYS_DIR == ""} {
-    puts "\nUsage: $argv0 <input-image> <output-image> <ssh-keys-dir>\n"
+if {$INPUT_IMAGE == "" || $OUTPUT_IMAGE == "" || $SSH_KEYS_DIR == "" || $ADMIN_PASSWORD == ""} {
+    puts "\nUsage: $argv0 <input-image> <output-image> <ssh-keys-dir> <admin-password>\n"
     puts "Example:"
-    puts "  $argv0 src-images/chr-7.20.2.img output-image/chr-secured.img ssh-public-keys\n"
+    puts "  $argv0 src-images/chr-7.20.2.img output-image/chr-secured.img ssh-public-keys MySecurePass123\n"
     exit 1
 }
 
@@ -110,9 +111,9 @@ foreach keyfile $ssh_keys {
 
 puts "\n✅ Imported $key_count SSH key(s)"
 
-# Set strong random password
-puts "\nSetting strong random password..."
-send "/user set admin password=SecureRandom123456789ABCDEFG\r"
+# Set admin password
+puts "\nSetting admin password..."
+send "/user set admin password=$ADMIN_PASSWORD\r"
 expect -re "\\\[admin@.*\\\] >"
 puts "✅ Password set"
 

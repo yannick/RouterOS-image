@@ -84,11 +84,20 @@ jobs:
         chmod +x build-and-configure.sh
 
     - name: Build and configure secure image
+      env:
+        ADMIN_PASSWORD: ${{ secrets.ROUTEROS_ADMIN_PASSWORD }}
       run: |
+        if [ -z "$ADMIN_PASSWORD" ]; then
+          echo "❌ ROUTEROS_ADMIN_PASSWORD secret not set"
+          echo "Please set it in repository Settings > Secrets and variables > Actions"
+          exit 1
+        fi
+        
         timeout 600 ./build-and-configure.sh \
           "${{ steps.inputs.outputs.input_image }}" \
           "${{ steps.inputs.outputs.output_image }}" \
-          "${{ steps.inputs.outputs.ssh_keys_dir }}"
+          "${{ steps.inputs.outputs.ssh_keys_dir }}" \
+          "$ADMIN_PASSWORD"
 
     - name: Verify output image
       run: |
