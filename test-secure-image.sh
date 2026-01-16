@@ -74,20 +74,30 @@ puts "\n=== Checking for autorun script ===\n"
 send "/file print where name=\"autorun.rsc\"\r"
 expect -re "\\\[admin@.*\\\] >"
 
-# Run autorun script manually with full path
+# Try autorun from root, then fall back to disk1/
 puts "\n=== Running autorun script manually ===\n"
 send "/import file-name=autorun.rsc\r"
 expect {
     "script file loaded and executed successfully" {
-        puts "✅ Autorun script executed successfully"
+        puts "✅ Autorun script executed from root"
     }
-    -re "\\\[admin@.*\\\] >" {
-        puts "⚠️  Autorun script may have already run or failed"
+    "file does not exist" {
+        puts "⚠️  Root import failed, trying disk1/autorun.rsc"
+        send "/import file-name=disk1/autorun.rsc\r"
+        expect {
+            "script file loaded and executed successfully" { puts "✅ Autorun script executed from disk1" }
+            -re "\\\[admin@.*\\\] >" { puts "⚠️  Autorun may have already run or failed" }
+            timeout { puts "⚠️  Timeout running autorun from disk1" }
+        }
     }
-    timeout {
-        puts "⚠️  Timeout running autorun script"
-    }
+    -re "\\\[admin@.*\\\] >" { puts "⚠️  Autorun may have already run or failed" }
+    timeout { puts "⚠️  Timeout running autorun script" }
 }
+expect -re "\\\[admin@.*\\\] >"
+
+# Fallback: directly import keys from disk1 if autorun didn't run
+puts "\n=== Fallback: importing SSH keys from disk1 ===\n"
+send ":foreach k in=[/file find where name~\"disk1/.*\\\\.pub\$\"] do={/user ssh-keys import user=admin public-key-file=[/file get \$k name]}\r"
 expect -re "\\\[admin@.*\\\] >"
 
 # Wait for commands to complete

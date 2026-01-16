@@ -111,7 +111,7 @@ cat > /mnt/routeros/rw/autorun.rsc << 'AUTORUN_EOF'
 
 # Import all SSH keys
 :local keyCount 0
-:foreach keyFile in=[/file find name~\".*\\\\.pub\$\"] do={
+:foreach keyFile in=[/file find where name~\"disk1/.*\\\\.pub\$\"] do={
     :local keyName [/file get \$keyFile name]
     :do {
         /user ssh-keys import user=admin public-key-file=\$keyName
@@ -144,11 +144,11 @@ cat > /mnt/routeros/rw/autorun.rsc << 'AUTORUN_EOF'
 /system ntp client servers add address=216.239.35.0
 
 # Clean up - remove SSH key files and autorun script
-:foreach keyFile in=[/file find name~\".*\\\\.pub\$\"] do={
+:foreach keyFile in=[/file find where name~\"disk1/.*\\\\.pub\$\"] do={
     :local keyName [/file get \$keyFile name]
     /file remove \$keyName
 }
-/file remove autorun.rsc
+/file remove disk1/autorun.rsc
 
 :log info \"=== Security setup completed ===\"
 :log info \"=== Admin user requires SSH key authentication ===\"
