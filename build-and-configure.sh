@@ -36,6 +36,13 @@ puts "Input: $INPUT_IMAGE"
 puts "Output: $OUTPUT_IMAGE"
 puts "SSH Keys: [llength $ssh_keys] key(s) found\n"
 
+# Create output directory if it doesn't exist
+set output_dir [file dirname $OUTPUT_IMAGE]
+if {![file exists $output_dir]} {
+    puts "Creating output directory: $output_dir"
+    file mkdir $output_dir
+}
+
 # Copy original image to output
 puts "Copying original image to output..."
 exec cp $INPUT_IMAGE $OUTPUT_IMAGE
