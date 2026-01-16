@@ -149,6 +149,14 @@ send "/system ntp client servers add address=216.239.35.0\r"
 expect -re "\\\[admin@.*\\\] >"
 puts "✅ NTP enabled"
 
+# Enable DHCP client on all ethernet interfaces
+puts "\nEnabling DHCP client on ethernet interfaces..."
+send "/ip dhcp-client add interface=ether1 disabled=no comment=\"Auto-configured\"\r"
+expect -re "\\\[admin@.*\\\] >"
+send "/ip dhcp-client add interface=ether2 disabled=no comment=\"Auto-configured\"\r"
+expect -re "\\\[admin@.*\\\] >"
+puts "✅ DHCP client enabled"
+
 # Verify SSH service status
 puts "\n=== Verifying SSH service status ===\n"
 send "/ip service print where name=ssh\r"
